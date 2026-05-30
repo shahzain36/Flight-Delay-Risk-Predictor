@@ -1,79 +1,70 @@
 ---
-title: Flight Delay Risk Predictor
+title: Delay Sense
 emoji: ✈️
 colorFrom: indigo
-colorTo: blue
+colorTo: pink
 sdk: docker
-app_file: app.py
-pinned: false
+app_port: 7860
+pinned: true
 license: mit
-short_description: AI-powered flight delay probability estimation
+short_description: Sense the flight delay before it happens
 ---
 
-# ✈️ Flight Schedule and Delay Prediction
+# Delay Sense
 
-AI-powered **flight delay risk prediction** system trained on **7M+ US domestic flights** from the 2024 Bureau of Transportation Statistics (BTS) dataset.
+A premium aviation intelligence dashboard themed after Framer's "Gorgeous Backgrounds"
+projects: animated mesh gradient, conic aurora blobs, glassmorphism cards, and rich
+microinteractions.
 
-## 🎯 What It Does
+Delay Sense is the front-end companion to the [Flight Delay Risk Predictor](../README.md)
+ML model — a single-page Next.js + Tailwind + Framer Motion experience.
 
-Enter flight details (airline, route, time, weather conditions) and get:
-- **Delay probability** — likelihood of ≥15 minute arrival delay
-- **Risk category** — Low / Medium / High
-- **Operational indicators** — airport congestion, rolling delay averages, peak hour status
+## Features
 
-## 🧠 Model Architecture
+- Animated aurora background with cursor-follow spotlight and reduced-motion fallback
+- Sticky glass top nav, icon sidebar with shared `layoutId` active indicator
+- Hero predict card with animated plane traveling along an SVG route path
+- Risk gauge with animated SVG arc + count-up probability number
+- Driver attribution bars, hourly risk heatstrip, on-time sparkline, carrier reliability
+- Draggable recent predictions strip with inertia + per-card hover glow
 
-| Component | Details |
-|-----------|---------|
-| **Best Model** | Logistic Regression (balanced) |
-| **ROC-AUC** | 0.917 |
-| **Accuracy** | 89.5% |
-| **F1 Score** | 0.769 |
-| **Preprocessing** | OneHotEncoder (categorical) + StandardScaler (numeric) |
-| **Target** | Arrival delay ≥ 15 minutes (binary) |
+## Stack
 
-### Feature Engineering Pipeline
+- Next.js 15 (App Router, TypeScript, standalone output)
+- Tailwind CSS v4 + custom design tokens
+- `motion` (Framer Motion v12) for animation
+- `recharts` for analytics widgets, `lucide-react` for icons
 
-**Basic features:** airline, origin/destination airports, distance, departure hour, day of week, month
-
-**Advanced features:**
-- 🏢 **Airport Traffic Index** — normalized hourly flight volume per airport
-- 📊 **Rolling Delay Average (3h)** — mean delays at origin in the past 3 hours
-- 🌧️ **Weather Severity Index** — proxy from BTS weather delay attribution
-- ✈️ **Previous Flight Delay** — delay of the aircraft's previous route leg
-- ⏱️ **Turnaround Buffer** — minutes between previous arrival and current departure
-- 🕐 **Peak Hour Indicator** — morning/evening commuter windows
-- 🎄 **Holiday Indicator** — US federal holidays
-
-## 📁 Project Files
-
-| File | Purpose |
-|------|---------|
-| `app.py` | Streamlit app for interactive predictions |
-| `model_training.py` | End-to-end training pipeline (data → model → artifacts) |
-| `requirements.txt` | Python dependencies |
-| `artifacts_auc3/` | Saved model, preprocessor, metadata, metrics |
-
-## 🏗️ Training Locally
+## Local development
 
 ```bash
-pip install -r requirements.txt
-python model_training.py --data-path "flight_data_2024.csv" --out-dir artifacts_auc3
+npm install
+npm run dev
+# open http://localhost:3000
 ```
 
-## 🚀 Running Locally
+## Production build
 
 ```bash
-pip install -r requirements.txt
-streamlit run app.py
+npm run build
+npm start    # listens on port 7860 (HF Space port)
 ```
 
-## 📊 Dataset
+## Hugging Face Spaces deployment
 
-- **Source:** Bureau of Transportation Statistics (BTS), 2024 US domestic flights
-- **Size:** ~7 million flight records, 35 columns
-- **Key columns:** `fl_date`, `op_unique_carrier`, `origin`, `dest`, `crs_dep_time`, `distance`, `arr_delay`, `dep_delay`, `weather_delay`, `cancelled`, `diverted`
+This folder is a self-contained Docker Space.
 
-## 📜 License
+```bash
+# 1. Create a new Space (Docker SDK) on Hugging Face, e.g. "delay-sense"
+huggingface-cli login
 
-MIT
+# 2. From inside web-ui/
+git init
+git lfs install
+git remote add space https://huggingface.co/spaces/<your-username>/delay-sense
+git add .
+git commit -m "Initial Delay Sense UI"
+git push space main
+```
+
+The Space will build the Dockerfile automatically and serve on port 7860.

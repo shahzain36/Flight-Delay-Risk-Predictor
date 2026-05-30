@@ -1,67 +1,72 @@
 """
-Deploy the Flight Delay Risk Predictor to Hugging Face Spaces.
-Usage:  python deploy_to_hf.py --token YOUR_HF_WRITE_TOKEN
+Deploy Delay Sense UI (this folder) to a Hugging Face Docker Space.
+
+Usage:
+  pip install huggingface_hub
+  huggingface-cli login   # one time
+  python deploy_to_hf.py --repo <username>/delay-sense
 """
+
+from __future__ import annotations
+
 import argparse
 import os
-
-from huggingface_hub import HfApi, create_repo, upload_folder
-
-
-REPO_ID = "shahzainmiza11/flight-delay-risk-predictor"
-REPO_TYPE = "space"
+import sys
+from pathlib import Path
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Deploy to Hugging Face Spaces")
-    parser.add_argument("--token", type=str, required=True, help="HF write-access token")
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--repo",
+        required=True,
+        help="Target Space repo, e.g. 'yourname/delay-sense'",
+    )
+    parser.add_argument(
+        "--private",
+        action="store_true",
+        help="Create the Space as private",
+    )
     args = parser.parse_args()
 
-    api = HfApi(token=args.token)
+    try:
+        from huggingface_hub import HfApi, create_repo
+    except ImportError:
+        print("[!] huggingface_hub not installed. Run: pip install huggingface_hub")
+        return 1
 
-    # Create the Space as a Docker space (Streamlit runs inside Docker)
-    print(f"Creating/verifying Space: {REPO_ID} ...")
+    folder = Path(__file__).resolve().parent
+    print(f"[i] Deploying {folder} -> https://huggingface.co/spaces/{args.repo}")
+
+    api = HfApi()
     create_repo(
-        repo_id=REPO_ID,
-        repo_type=REPO_TYPE,
+        repo_id=args.repo,
+        repo_type="space",
         space_sdk="docker",
+        private=args.private,
         exist_ok=True,
-        token=args.token,
     )
 
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-
-    # Files to upload
-    files = [
-        "app.py",
-        "requirements.txt",
-        "README.md",
-        "model_training.py",
-        "Dockerfile",
-        ".streamlit/config.toml",
-        "artifacts_auc3/best_model.joblib",
-        "artifacts_auc3/preprocess.joblib",
-        "artifacts_auc3/feature_metadata.joblib",
-        "artifacts_auc3/model_comparison.csv",
-        "artifacts_auc3/training_summary.json",
+    ignore = [
+        "node_modules/*",
+        ".next/*",
+        "out/*",
+        ".git/*",
+        ".env*",
+        "*.log",
     ]
 
-    for rel_path in files:
-        local_path = os.path.join(base_dir, rel_path)
-        if not os.path.exists(local_path):
-            print(f"  [SKIP] {rel_path} — not found")
-            continue
-        print(f"  [UPLOAD] {rel_path} ...")
-        api.upload_file(
-            path_or_fileobj=local_path,
-            path_in_repo=rel_path,
-            repo_id=REPO_ID,
-            repo_type=REPO_TYPE,
-        )
+    api.upload_folder(
+        folder_path=str(folder),
+        repo_id=args.repo,
+        repo_type="space",
+        ignore_patterns=ignore,
+        commit_message="Deploy Delay Sense UI",
+    )
 
-    print(f"\n✅ Done! Your Space is live at:")
-    print(f"   https://huggingface.co/spaces/{REPO_ID}")
+    print(f"[\u2713] Done. Visit https://huggingface.co/spaces/{args.repo}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

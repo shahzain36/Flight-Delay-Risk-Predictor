@@ -1,26 +1,33 @@
-FROM python:3.12-slim
+FROM node:20-alpine AS base
+RUN apk add --no-cache libc6-compat
 
+FROM base AS deps
 WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-# Install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
 
-# Copy application files
-COPY app.py .
-COPY model_training.py .
-COPY artifacts_auc3/ artifacts_auc3/
-COPY .streamlit/ .streamlit/
+FROM base AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=7860
+ENV HOSTNAME=0.0.0.0
 
-# Expose port 7860 (Hugging Face Spaces default)
+RUN addgroup --system --gid 1001 nodejs \
+ && adduser --system --uid 1001 nextjs
+
+COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+USER nextjs
 EXPOSE 7860
 
-# Health check
-HEALTHCHECK CMD curl --fail http://localhost:7860/_stcore/health || exit 1
-
-# Run Streamlit on port 7860
-CMD ["python", "-m", "streamlit", "run", "app.py", \
-     "--server.port=7860", \
-     "--server.address=0.0.0.0", \
-     "--server.headless=true", \
-     "--browser.gatherUsageStats=false"]
+CMD ["node", "server.js"]
